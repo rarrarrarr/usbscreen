@@ -1,13 +1,20 @@
 """Driver for "UsbMonitor" USB serial screens (USB ID 1A86:5722, serial USB35INCHIPSV2).
 
-Protocol, as measured on the real screen:
+The basic protocol was worked out by the turing-smart-screen-python project
+(https://github.com/mathoudebine/turing-smart-screen-python), and was learned from its source:
 
-* The screen is a USB CDC serial port. The baud rate is ignored; it accepts about 222 kB/s.
+* The screen is a USB CDC serial port.
 * A command is 6 bytes: x, y, ex, ey packed as 10-bit big-endian fields, then the command number.
+* BITMAP is followed by raw RGB565 little-endian pixels for the inclusive rectangle x..ex, y..ey.
+* Brightness runs backwards: 0 is brightest and 255 is darkest.
+* The reply to HELLO says which size of panel it is.
+
+These were found by testing a real 320x480 screen:
+
+* It accepts about 222 kB/s, well above what the nominal baud rate would allow.
 * Commands are recognised by USB packet size. Each must be sent in its own write, and any 6-byte
   packet is run as a command, even in the middle of image data. Image data whose length is
   6 mod 64 therefore ends in a packet that gets executed. TILE_W and TILE_H below prevent that.
-* BITMAP is followed by raw RGB565 little-endian pixels for the inclusive rectangle x..ex, y..ey.
 """
 
 from __future__ import annotations
@@ -27,7 +34,7 @@ CMD_BRIGHTNESS = 110
 CMD_ORIENTATION = 121
 CMD_BITMAP = 197
 
-# HELLO reply -> panel size. Only the first has been tested; the others are from public notes.
+# HELLO reply -> panel size. Only the first has been tested here.
 PANELS = {1: (320, 480), 2: (480, 800), 3: (600, 1024)}
 
 # Updates are aligned to this grid. One tile is 8 * 4 * 2 = 64 bytes, exactly one USB packet, so

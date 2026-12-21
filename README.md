@@ -92,7 +92,15 @@ uv run python -m unittest      # tests; they use a simulated panel, so no screen
 The protocol is described at the top of
 [usbscreen/device.py](usbscreen/device.py).
 
-Command numbers came from [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python).
+## Credits
+
+The screen's basic protocol was worked out by
+[turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python): the commands and
+how they're packed, the pixel format, the brightness scale and the panel sizes. This driver is a separate
+implementation, written after reading that project's source. The speed and packet-size behavior described
+in `device.py` came from testing a real screen.
+
+That project is also worth a look if you want a ready-made PC stats monitor.
 
 ## License
 
