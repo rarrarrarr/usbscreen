@@ -2,9 +2,13 @@
 
 Shows anything you like on the cheap USB "PC monitor" screens sold on AliExpress. No vendor app needed.
 
+<div align="center">
+
 ![The Claude usage display: session and weekly usage bars, each with a countdown to its reset](docs/claude.png)
 
 *The built-in [Claude usage](#claude-usage) display, as sent to the screen.*
+
+</div>
 
 It's written for the screen that identifies itself as `UsbMonitor`, with USB ID `1A86:5722` and serial
 `USB35INCHIPSV2`. Mine reports itself as the 320x480 model. The code also accepts the 480x800 and
