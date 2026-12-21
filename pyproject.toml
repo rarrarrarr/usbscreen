@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "usbscreen"
+version = "0.1.0"
+description = "Driver for UsbMonitor USB serial screens (1A86:5722)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Stephen Eidson" }]
+requires-python = ">=3.10"
+dependencies = ["mss>=10", "numpy>=2", "pillow>=11", "pyserial>=3.5"]
+
+[project.scripts]
+usbscreen = "usbscreen.__main__:main"
+
+[tool.setuptools]
+packages = ["usbscreen"]
