@@ -50,12 +50,15 @@ usbscreen claude --startup off              # stop it and don't run it at login
 ```
 
 This needs [Claude Code](https://code.claude.com) installed and signed in with a Claude subscription.
-It runs `claude -p "/usage"` every 30 seconds (`--interval` changes that), which uses no tokens. Bars
-turn amber at 75% and red at 90%. If updates fail for 15 minutes, it shows "No data" instead of old
-numbers.
+It runs `claude -p "/usage"` every 30 seconds (`--interval` changes that), which uses no tokens.
+
+Bars turn amber at 75% and red at 90%. The faint line on each bar shows how much of the session or week
+has passed: if the bar is behind it, you're on pace to stay under the limit. If updates fail for 15
+minutes, it shows "No data" instead of old numbers.
 
 On Windows, the screen goes dark when Windows turns off all of the computer's displays, and lights up
 again when they come back on. It returns to the brightness last set with `usbscreen brightness`, or 70%.
+`usbscreen brightness` also works while this display is running, without stopping it.
 
 `/usage` output is meant for people, so a Claude Code update could change it and break this. The text
 matching is at the top of [usbscreen/claude.py](usbscreen/claude.py).

@@ -24,4 +24,4 @@ def saved_brightness() -> int:
         percent = int((state_dir() / "brightness").read_text())
     except (OSError, ValueError):
         return DEFAULT_BRIGHTNESS
-    return percent if 1 <= percent <= 100 else DEFAULT_BRIGHTNESS
+    return percent if 0 <= percent <= 100 else DEFAULT_BRIGHTNESS

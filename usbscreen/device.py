@@ -48,6 +48,10 @@ class ScreenError(Exception):
     """The screen is missing, busy, or stopped responding."""
 
 
+class ScreenBusy(ScreenError):
+    """Another program has the screen open."""
+
+
 def find_port() -> str:
     """Return the serial port of the first connected screen."""
     for port in list_ports.comports():
@@ -105,7 +109,9 @@ class Screen:
         try:
             self._serial = serial.Serial(self.port, 115200, timeout=1, write_timeout=10, rtscts=True)
         except serial.SerialException as e:
-            raise ScreenError(f"Can't open {self.port}. Is another program using it? ({e})") from e
+            if "PermissionError" in str(e):
+                raise ScreenBusy(f"Another program is using the screen on {self.port}.") from e
+            raise ScreenError(f"Can't open {self.port}: {e}") from e
         try:
             self.panel_size = self._identify()
             w, h = self.panel_size

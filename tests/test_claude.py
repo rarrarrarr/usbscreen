@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 
 from usbscreen import claude
@@ -33,8 +33,8 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual(
             claude.parse_usage(REPLY, NOW),
             [
-                claude.Limit("Session", 12, datetime(2026, 12, 21, 19)),
-                claude.Limit("Week", 15, datetime(2026, 12, 23, 18)),
+                claude.Limit("Session", 12, datetime(2026, 12, 21, 19), timedelta(hours=5)),
+                claude.Limit("Week", 15, datetime(2026, 12, 23, 18), timedelta(days=7)),
             ],
         )
 
@@ -53,6 +53,14 @@ class ClaudeTest(unittest.TestCase):
     def test_countdown(self):
         self.assertEqual(claude.reset_text(datetime(2026, 12, 21, 19), NOW), "Resets in 2h 35m  (7:00 PM)")
         self.assertEqual(claude.reset_text(datetime(2026, 12, 23, 18), NOW), "Resets in 2d 1h  (Wed 6:00 PM)")
+
+    def test_pace(self):
+        session, week = claude.parse_usage(REPLY, NOW)
+        self.assertAlmostEqual(session.elapsed(NOW), (2 + 25 / 60) / 5)
+        self.assertAlmostEqual(week.elapsed(NOW), 1 - (49 + 35 / 60) / 168)
+        self.assertEqual(session.elapsed(NOW + timedelta(hours=9)), 1)
+        self.assertIsNone(claude.Limit("Session", 12, None, timedelta(hours=5)).elapsed(NOW))
+        self.assertIsNone(claude.parse_length(" · resets Dec 21, 7pm"))
 
     def test_bad_replies(self):
         self.assertEqual(len(fetch()), 2)
@@ -121,6 +129,13 @@ class DisplayOffTest(unittest.TestCase):
             self.run_with([True, False, False, True, True]),
             "fetch show on sync | off sync | sync | show on sync | fetch show sync | clear sync close",
         )
+
+    def test_brightness_changes_while_running_but_not_while_dark(self):
+        with mock.patch.object(claude, "saved_brightness", side_effect=[70, 40, 40, 20]):
+            self.assertEqual(
+                self.run_with([True, True, True, False, True]),
+                "fetch show on sync | show brightness sync | show sync | off sync | show on sync | clear sync close",
+            )
 
     def test_stopping_while_dark_turns_the_screen_back_on(self):
         self.assertEqual(self.run_with([False]), "off sync | clear on sync close")

@@ -9,9 +9,9 @@ import time
 from PIL import Image, ImageOps, ImageSequence
 
 from . import claude
-from .device import Screen, ScreenError
+from .device import Screen, ScreenBusy, ScreenError
 from .render import FIT_MODES, fit, test_card, text_image
-from .state import save_brightness, saved_brightness
+from .state import DEFAULT_BRIGHTNESS, save_brightness, saved_brightness
 
 
 def show_image(screen: Screen, args) -> None:
@@ -114,9 +114,25 @@ def run_claude(args) -> None:
         claude.run(args.port, args.rotate, args.interval)
 
 
+def set_brightness(args) -> None:
+    if not 0 <= args.percent <= 100:
+        raise ValueError("brightness must be 0 to 100")
+    try:
+        with Screen(args.port) as screen:
+            screen.brightness(args.percent)
+            screen.sync()
+    except ScreenBusy:
+        if not claude.is_running():
+            raise
+        # The Claude display has the screen, and applies the saved level itself.
+    save_brightness(args.percent)
+
+
 def run(args) -> None:
     if args.command == "claude":
         return run_claude(args)
+    if args.command == "brightness":
+        return set_brightness(args)
     with Screen(args.port, args.rotate) as screen:
         match args.command:
             case "info":
@@ -125,14 +141,11 @@ def run(args) -> None:
             case "test":
                 screen.show(test_card(screen.size))
             case "on":
-                screen.on(saved_brightness())
+                screen.on(saved_brightness() or DEFAULT_BRIGHTNESS)
             case "off":
                 screen.off()
             case "clear":
                 screen.clear(args.color)
-            case "brightness":
-                screen.brightness(args.percent)
-                save_brightness(args.percent)
             case "image":
                 show_image(screen, args)
             case "text":
