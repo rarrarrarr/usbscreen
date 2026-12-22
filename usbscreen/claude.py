@@ -17,7 +17,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from .device import Screen, ScreenError
+from .display import DisplayWatcher
 from .render import load_font
+from .state import saved_brightness, state_dir
 
 AMBER_FROM, RED_FROM = 75, 90  # percent used
 RETRY_SECONDS = 60
@@ -148,8 +150,7 @@ def draw_usage(size: tuple[int, int], limits: list[Limit] | None, updated: datet
 
 
 def _run_file() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or Path.home() / ".cache"
-    return Path(base) / "usbscreen" / "claude.pid"
+    return state_dir() / "claude.pid"
 
 
 def stop() -> bool:
@@ -162,10 +163,12 @@ def stop() -> bool:
 
 
 def run(port: str | None, rotation: int, interval: float) -> None:
-    """Update usage every `interval` seconds until Ctrl+C, `stop()`, or another copy starts."""
+    """Update usage every `interval` seconds until Ctrl+C, `stop()`, or another copy starts.
+
+    While Windows has the computer's displays off, the screen is dark and usage isn't checked.
+    """
     # The running copy is whichever one's process ID is in this file.
     run_file, me = _run_file(), str(os.getpid())
-    run_file.parent.mkdir(parents=True, exist_ok=True)
     run_file.write_text(me)
 
     def still_wanted() -> bool:
@@ -176,7 +179,9 @@ def run(port: str | None, rotation: int, interval: float) -> None:
 
     screen, limits, updated = None, None, None
     next_fetch = next_connect = last_try = 0.0
+    lit = None  # whether the screen is on; None = just connected, so unknown
     last_message = None
+    display = DisplayWatcher()
 
     def report(message: str) -> None:
         nonlocal last_message
@@ -186,10 +191,14 @@ def run(port: str | None, rotation: int, interval: float) -> None:
 
     try:
         while still_wanted():
+            display.changed.clear()
+            display_on = display.on
+            waking = display_on and lit is False  # light up with what we have, then check usage
             now = datetime.now()
             expired = any(x.resets_at and x.resets_at <= now for x in limits or [])
             # Wall-clock time, so waking from sleep triggers an update straight away.
-            if time.time() >= next_fetch or (expired and time.time() >= last_try + RETRY_SECONDS):
+            due = time.time() >= next_fetch or (expired and time.time() >= last_try + RETRY_SECONDS)
+            if due and display_on and not waking:
                 last_try = time.time()
                 try:
                     limits, updated = fetch_usage(), datetime.now()
@@ -203,25 +212,35 @@ def run(port: str | None, rotation: int, interval: float) -> None:
 
             if screen is None and time.time() >= next_connect:
                 try:
-                    screen = Screen(port, rotation)
+                    screen, lit = Screen(port, rotation), None
                 except ScreenError as e:
                     next_connect = time.time() + 10
                     report(f"{e} Waiting for it.")
             if screen:
                 try:
-                    screen.show(draw_usage(screen.size, limits if fresh else None, updated, now))
+                    if display_on:
+                        screen.show(draw_usage(screen.size, limits if fresh else None, updated, now))
+                        if not lit:
+                            screen.on(saved_brightness())
+                            lit = True
+                    elif lit is not False:
+                        screen.off()
+                        lit, next_fetch = False, 0.0  # check usage as soon as the display is back
                     screen.sync()  # notices an unplugged screen even when nothing changed
                 except ScreenError as e:
                     screen.close()
                     screen, next_connect = None, time.time() + 3
                     report(f"{e} Waiting for it.")
-            time.sleep(1)
+            display.changed.wait(1)
     finally:
+        display.close()
         if still_wanted():
             run_file.unlink(missing_ok=True)
         if screen:
             try:
                 screen.clear()  # don't leave old numbers on display
+                if lit is False:
+                    screen.on(saved_brightness())  # so other commands can be seen
                 screen.sync()
             except ScreenError:
                 pass

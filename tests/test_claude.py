@@ -1,5 +1,8 @@
 import json
+import os
 import subprocess
+import tempfile
+import threading
 import unittest
 from datetime import datetime
 from unittest import mock
@@ -59,6 +62,68 @@ class ClaudeTest(unittest.TestCase):
             fetch(is_error=True, result="Not logged in")
         with self.assertRaises(claude.UnsupportedError):  # it went to the model, so must not be repeated
             fetch(num_turns=1)
+
+
+class FakeScreen:
+    size = (480, 320)
+
+    def __init__(self, log):
+        self.log = log
+
+    def __getattr__(self, name):
+        return lambda *args: self.log.append(name)
+
+
+class FakeDisplay:
+    """Goes through `states`, one per pass of the main loop, then stops the program."""
+
+    def __init__(self, states, log):
+        self.states, self.log = states, log
+        self.changed = mock.Mock(spec=threading.Event)
+        self.changed.wait.side_effect = self.advance
+
+    @property
+    def on(self):
+        return self.states[0]
+
+    def advance(self, seconds):
+        self.log.append("|")
+        self.states.pop(0)
+        if not self.states:
+            self.states = [True]
+            claude.stop()
+
+    def close(self):
+        pass
+
+
+class DisplayOffTest(unittest.TestCase):
+    def run_with(self, states):
+        log = []
+
+        def fetch():
+            log.append("fetch")
+            return [claude.Limit("Session", 12, None)]
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.dict(os.environ, LOCALAPPDATA=folder),
+            mock.patch.object(claude, "Screen", lambda *args: FakeScreen(log)),
+            mock.patch.object(claude, "DisplayWatcher", lambda: FakeDisplay(states, log)),
+            mock.patch.object(claude, "fetch_usage", fetch),
+            mock.patch("builtins.print"),
+        ):
+            claude.run(None, 90, 30)
+        return " ".join(log)
+
+    def test_goes_dark_then_lights_up_before_checking_usage(self):
+        self.assertEqual(
+            self.run_with([True, False, False, True, True]),
+            "fetch show on sync | off sync | sync | show on sync | fetch show sync | clear sync close",
+        )
+
+    def test_stopping_while_dark_turns_the_screen_back_on(self):
+        self.assertEqual(self.run_with([False]), "off sync | clear on sync close")
 
 
 if __name__ == "__main__":

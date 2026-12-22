@@ -146,11 +146,15 @@ class Screen:
             raise ValueError("brightness must be 0 to 100")
         self._write(command(CMD_BRIGHTNESS, x=round(255 * (100 - percent) / 100)))  # 0 is brightest
 
-    def on(self) -> None:
+    def on(self, brightness: int) -> None:
         self._write(command(CMD_ON))
+        self.brightness(brightness)
 
     def off(self) -> None:
+        """Go dark. Brightness goes to 0 too, because CMD_OFF alone leaves the backlight glowing."""
         self._write(command(CMD_OFF))
+        self.brightness(0)
+        self._shown = None  # send the next image whole, in case the panel forgets its contents
 
     def sync(self) -> None:
         """Wait until the screen has processed everything sent so far."""

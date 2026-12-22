@@ -112,6 +112,16 @@ class ScreenTest(unittest.TestCase):
         screen.brightness(0)
         self.assertEqual([c[1] for c in screen._serial.commands[-2:]], [0, 255])
 
+    def test_off_is_dark_and_on_restores_brightness(self):
+        screen = open_screen()
+        image = Image.new("RGB", screen.size)
+        screen.show(image)
+        screen.off()
+        self.assertEqual([c[:2] for c in screen._serial.commands[-2:]], [(device.CMD_OFF, 0), (device.CMD_BRIGHTNESS, 255)])
+        screen.on(100)
+        self.assertEqual([c[:2] for c in screen._serial.commands[-2:]], [(device.CMD_ON, 0), (device.CMD_BRIGHTNESS, 0)])
+        self.assertEqual(screen.show(image), 320 * 480 * 2)
+
 
 if __name__ == "__main__":
     unittest.main()

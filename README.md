@@ -54,6 +54,9 @@ It runs `claude -p "/usage"` every 30 seconds (`--interval` changes that), which
 turn amber at 75% and red at 90%. If updates fail for 15 minutes, it shows "No data" instead of old
 numbers.
 
+On Windows, the screen goes dark when Windows turns off all of the computer's displays, and lights up
+again when they come back on. It returns to the brightness last set with `usbscreen brightness`, or 70%.
+
 `/usage` output is meant for people, so a Claude Code update could change it and break this. The text
 matching is at the top of [usbscreen/claude.py](usbscreen/claude.py).
 

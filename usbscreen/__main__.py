@@ -11,6 +11,7 @@ from PIL import Image, ImageOps, ImageSequence
 from . import claude
 from .device import Screen, ScreenError
 from .render import FIT_MODES, fit, test_card, text_image
+from .state import save_brightness, saved_brightness
 
 
 def show_image(screen: Screen, args) -> None:
@@ -124,13 +125,14 @@ def run(args) -> None:
             case "test":
                 screen.show(test_card(screen.size))
             case "on":
-                screen.on()
+                screen.on(saved_brightness())
             case "off":
                 screen.off()
             case "clear":
                 screen.clear(args.color)
             case "brightness":
                 screen.brightness(args.percent)
+                save_brightness(args.percent)
             case "image":
                 show_image(screen, args)
             case "text":
